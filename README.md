@@ -169,7 +169,12 @@ ai-incident-response-agent/
 │       └── ci.yml
 ├── agent.py
 ├── dashboard.py
-├── assets/\n│   ├── dashboard-overview.png\n│   ├── dashboard-alert-analytics.png\n│   ├── dashboard-auth-correlation.png\n│   └── dashboard-incident-reports.png\n├── config.py
+├── assets/
+│   ├── dashboard-overview.png
+│   ├── dashboard-alert-analytics.png
+│   ├── dashboard-auth-correlation.png
+│   └── dashboard-incident-reports.png
+├── config.py
 ├── correlation.py
 ├── decide_action.py
 ├── reporting.py
@@ -198,7 +203,9 @@ ai-incident-response-agent/
 | Python | SOC automation and orchestration |
 | Requests | HTTPS API communication |
 | python-dotenv | Environment configuration |
-| Streamlit | SOC review dashboard |\n| Plotly and pandas | Dashboard visualizations and data handling |\n| pytest | Automated testing |
+| Streamlit | SOC review dashboard |
+| Plotly and pandas | Dashboard visualizations and data handling |
+| pytest | Automated testing |
 | GitHub Actions | Continuous integration |
 
 ## Requirements
