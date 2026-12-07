@@ -1,6 +1,8 @@
 .env
 venv/
 .venv/
+.idea/
+.venv311/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -8,3 +10,4 @@ __pycache__/
 htmlcov/
 state/
 .DS_Store
+reports/

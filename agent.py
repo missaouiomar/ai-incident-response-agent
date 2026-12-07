@@ -1,3 +1,4 @@
+
 """Wazuh alert polling and guarded Active Response execution."""
 import json
 import logging
@@ -26,7 +27,8 @@ from config import (
     WAZUH_API_USER,
     WAZUH_TLS_VERIFY,
 )
-from decide_action import decide
+from decide_action import analyze_alert
+from reporting import generate_report
 from response_guard import is_block_permitted, validate_source_ip
 from wazuh_client import get_recent_alerts
 
@@ -279,12 +281,25 @@ def process_latest_alerts(processed_ids: list[str]) -> int:
             alert_id,
         )
 
-        # Keep failed alerts unprocessed so a later cycle can retry them.
+        # Keep failed analyses or report writes unprocessed so they can be retried.
+        alert_with_id = {**alert, "_id": alert_id}
+
         try:
-            decision = decide({**alert, "_id": alert_id})
+            analysis = analyze_alert(alert_with_id)
+            decision = analysis["decision"]
+            correlation = analysis["correlation"]
+
+            report_path = generate_report(
+                alert=alert_with_id,
+                decision=decision,
+                correlation=correlation,
+            )
+            logger.info("SOC report saved: %s", report_path)
+
         except Exception:
             logger.exception(
-                "Triage failed for alert %s; it will be retried.",
+                "Triage or report generation failed for alert %s; "
+                "it will be retried.",
                 alert_id,
             )
             continue
