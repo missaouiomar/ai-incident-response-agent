@@ -17,8 +17,8 @@ def test_mark_processed_avoids_duplicates(tmp_path):
     state_file = tmp_path / "processed.json"
     processed = ["alert-1"]
 
-    mark_processed("alert-1", processed)
-    mark_processed("alert-2", processed)
+    mark_processed("alert-1", processed, state_file)
+    mark_processed("alert-2", processed, state_file)
 
     assert processed == ["alert-1", "alert-2"]
     assert json.loads(state_file.read_text(encoding="utf-8")) == processed

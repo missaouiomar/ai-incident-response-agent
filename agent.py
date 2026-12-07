@@ -66,12 +66,17 @@ def save_processed_ids(
     temporary.replace(state_file)
 
 
-def mark_processed(alert_id: str, processed_ids: list[str]) -> None:
+def mark_processed(
+    alert_id: str,
+    processed_ids: list[str],
+    state_file: Path = STATE_FILE,
+) -> None:
+    """Add an alert once and persist it to the configured state file."""
     if alert_id not in processed_ids:
         processed_ids.append(alert_id)
         if len(processed_ids) > MAX_PROCESSED_IDS:
             del processed_ids[:-MAX_PROCESSED_IDS]
-        save_processed_ids(processed_ids)
+        save_processed_ids(processed_ids, state_file)
 
 
 def get_api_token() -> str:
