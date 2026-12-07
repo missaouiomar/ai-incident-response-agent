@@ -61,6 +61,20 @@ flowchart TD
 | Testing | Pytest |
 | Configuration | Python dotenv |
 
+## Dashboard Preview
+
+### Overview
+![Sentinel AI Overview](assets/dashboard-overview.png)
+
+### Alert Analytics
+![Alert Analytics](assets/dashboard-alert-analytics.png)
+
+### Authentication Correlation
+![Authentication Correlation](assets/dashboard-auth-correlation.png)
+
+### Incident Reports
+![Incident Reports](assets/dashboard-incident-reports.png)
+
 ## Project Structure
 
 ```text
