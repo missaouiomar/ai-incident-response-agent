@@ -1,17 +1,23 @@
-import os
-from dotenv import load_dotenv
+"""Small connectivity check for the configured Gemini model."""
 from google import genai
 
-load_dotenv()
-api_key = os.getenv("GEMINI_API_KEY")
+from config import GEMINI_API_KEY, GEMINI_MODEL
 
-if not api_key:
-    raise SystemExit("Clé API introuvable — vérifie le fichier .env")
 
-client = genai.Client(api_key=api_key)
+def main() -> None:
+    if not GEMINI_API_KEY:
+        raise SystemExit("GEMINI_API_KEY is missing. Configure your .env file.")
 
-response = client.models.generate_content(
-    model="gemini-3.5-flash-lite",
-    contents="Réponds juste par: OK, je fonctionne."
-)
-print(response.text)
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    try:
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents="Reply with the single word OK.",
+        )
+        print(response.text or "Gemini returned an empty response.")
+    finally:
+        client.close()
+
+
+if __name__ == "__main__":
+    main()

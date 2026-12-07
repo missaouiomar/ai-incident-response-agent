@@ -1,4 +1,10 @@
 .env
 venv/
+.venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+state/
+.DS_Store
