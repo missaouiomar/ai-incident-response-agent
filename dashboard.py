@@ -1131,10 +1131,31 @@ def main():
                 default=actions,
             )
 
+            search_query = st.text_input(
+                "Search incidents",
+                placeholder="IP, rule ID, alert ID, description",
+            )
+
             filtered = data[
                 data["severity"].isin(selected_severities)
                 & data["action"].isin(selected_actions)
-            ].reset_index(drop=True)
+            ].copy()
+
+            if search_query.strip():
+                searchable = filtered[
+                    ["source_ip", "rule_id", "alert_id", "description"]
+                ].astype(str).agg(" ".join, axis=1)
+
+                filtered = filtered[
+                    searchable.str.contains(
+                        search_query.strip(),
+                        case=False,
+                        regex=False,
+                        na=False,
+                    )
+                ]
+
+            filtered = filtered.reset_index(drop=True)
 
         else:
             filtered = data.copy()
