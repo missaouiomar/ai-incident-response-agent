@@ -1,53 +1,141 @@
+
 # AI Incident Response Agent — Wazuh + Google Gemini
 
-A Python-based SOC lab project that combines Wazuh alert monitoring, query-based historical context retrieval (RAG-style), Google Gemini triage, and guarded Wazuh Active Response.
+A Python-based SOC automation lab that combines Wazuh alert monitoring, historical event retrieval, deterministic authentication-event correlation, Google Gemini triage, structured JSON incident reporting, and guarded Wazuh Active Response.
 
-> **Safety by default:** the agent starts in dry-run mode. Real blocking requires an explicit CIDR allow-list, an intentional configuration change, and a typed human confirmation by default.
+> **Safety by default:** the agent runs in dry-run mode. Real blocking requires an explicit CIDR allow-list, an intentional configuration change, and typed human approval by default.
 
 ## Project overview
 
-The agent retrieves recent alerts from the Wazuh Indexer, enriches each alert with related historical events, asks Google Gemini to classify the event, and records one of three triage outcomes:
+The AI Incident Response Agent helps a SOC analyst investigate and triage security alerts collected by Wazuh.
 
-- **block_ip** — propose a block when there is strong repeated evidence.
-- **monitor** — keep the event under observation.
-- **ignore** — mark an event as non-actionable.
+It retrieves recent alerts from the Wazuh Indexer, gathers related historical events, correlates authentication activity from the same source IP, and sends a structured evidence package to Google Gemini.
 
-The LLM does not choose the target address. If a block is proposed, the application takes the source IP from the original Wazuh alert, validates it, checks an explicit allow-list and exclusions, and only then considers an Active Response request.
+The application validates the AI decision and generates a structured JSON report containing the alert metadata, correlation statistics, risk assessment, and triage recommendation.
+
+The agent supports three triage outcomes:
+
+- **block_ip** — propose blocking when there is strong evidence of malicious activity.
+- **monitor** — recommend continued monitoring when evidence is suspicious but insufficient for blocking.
+- **ignore** — classify an event as non-actionable.
+
+The LLM never chooses the target IP. The application derives it from the original Wazuh alert and applies independent validation and response safeguards.
 
 This repository is a **lab prototype**, not a production SOAR platform.
+
+## Key features
+
+### 1. Wazuh alert monitoring
+
+- Retrieves recent security alerts from the Wazuh Indexer.
+- Processes alerts oldest-first within each polling batch.
+- Avoids duplicate processing using persistent alert IDs.
+- Retries alerts when analysis or report generation fails.
+
+### 2. Historical event retrieval and correlation
+
+- Retrieves related events for the same source IP.
+- Correlates authentication failures and successful logins.
+- Counts repeated failures and successful authentications.
+- Identifies distinct usernames involved in failed or successful attempts.
+- Detects successful authentication after previous failures.
+- Builds an event timeline.
+- Calculates a deterministic risk score and risk level.
+
+The correlation window is configurable through `CORRELATION_WINDOW_MINUTES`.
+
+### 3. AI-powered SOC triage
+
+Google Gemini receives a bounded JSON evidence package containing:
+
+- Current Wazuh alert metadata.
+- Related historical events.
+- Authentication correlation statistics.
+- Risk score and event timeline.
+
+Gemini returns a structured decision:
+
+- Action.
+- Severity.
+- Justification in French.
+
+The response is validated by application code before being used.
+
+### 4. Structured SOC incident reports
+
+Each successfully analyzed alert generates an individual JSON report.
+
+Reports include:
+
+- Report version and generation timestamp.
+- Wazuh alert ID and timestamp.
+- Source IP and rule metadata.
+- Authentication correlation statistics.
+- Failed and successful authentication counts.
+- Risk score and risk level.
+- Gemini action, severity, and justification.
+
+Reports are stored locally in the `reports/` directory.
+
+Example:
+
+~~~text
+reports/
+└── alert_a782ab4d2d7e856e.json
+~~~
+
+Generated reports are excluded from Git because they may contain sensitive security telemetry.
+
+### 5. Guarded Active Response
+
+The application applies independent safeguards before any blocking request:
+
+- Source IP validation.
+- Explicit CIDR allow-list.
+- Exact-IP and CIDR exclusions.
+- Dry-run mode enabled by default.
+- Manual approval required by default.
+- Target IP derived exclusively from Wazuh telemetry.
+
+A Gemini recommendation to block an IP does not automatically authorize the action.
 
 ## Architecture
 
 ~~~mermaid
-flowchart LR
+flowchart TD
     A[Wazuh Agents] --> B[Wazuh Manager]
-    B --> C[Wazuh Indexer / OpenSearch]
-    C --> D[Python Polling Agent]
-    D --> E[Related Alert Retrieval]
-    E --> F[Google Gemini Triage]
-    F --> G{Decision}
-    G -->|monitor / ignore| H[Log and Persist Outcome]
-    G -->|block_ip| I[IP Validation and CIDR Policy]
-    I --> J{Dry-run?}
-    J -->|Yes| K[Log Proposed Action]
-    J -->|No| L[Human Approval]
-    L -->|Approved| M[Wazuh Active Response API]
-    L -->|Rejected| H
-    K --> H
-    M --> H
+    B --> C[Wazuh Indexer]
+    C --> D[Python SOC Agent]
+    D --> E[Related Event Retrieval]
+    E --> F[Authentication Correlation]
+    F --> G[Risk Scoring and Timeline]
+    G --> H[Google Gemini Triage]
+    H --> I[Decision Validation]
+    I --> J[Structured JSON SOC Report]
+    I --> K{Proposed Action}
+    K -->|monitor / ignore| L[Persist Processed Alert]
+    K -->|block_ip| M[IP Validation and CIDR Policy]
+    M --> N{Dry Run?}
+    N -->|Yes| O[Log Proposed Action]
+    N -->|No| P[Human Approval]
+    P -->|Approved| Q[Wazuh Active Response API]
+    P -->|Rejected| L
+    O --> L
+    Q --> L
 ~~~
 
 ## Processing workflow
 
-1. Poll the Wazuh Indexer for a bounded batch of recent alerts.
-2. Process the batch oldest-first to preserve event order within that batch.
-3. Retrieve related events for the source IP and/or Wazuh rule within a configurable time window.
-4. Send a compact evidence package to Gemini. Alert fields are treated as untrusted telemetry, not instructions.
-5. Validate the returned action, severity and justification against a strict schema.
-6. For a proposed block, derive the target only from the original Wazuh alert's source IP.
-7. Validate the address and enforce the configured CIDR allow-list and exclusions.
-8. In dry-run mode, log the proposed action without sending a Wazuh command. In live mode, require typed human approval by default.
-9. Persist processed alert IDs so completed alerts are not reprocessed after a restart.
+1. Retrieve a bounded batch of recent alerts from the Wazuh Indexer.
+2. Process alerts oldest-first.
+3. Retrieve related events for the current source IP.
+4. Correlate authentication failures and successful logins within the configured time window.
+5. Calculate deterministic correlation statistics and risk indicators.
+6. Send the current alert and correlation evidence to Gemini.
+7. Validate the returned action, severity, and justification.
+8. Generate and save a structured JSON SOC report.
+9. If the proposed action is `block_ip`, apply IP validation, allow-list, exclusion, dry-run, and human approval controls.
+10. Persist completed alert IDs to avoid unnecessary reprocessing.
 
 ## Repository structure
 
@@ -60,13 +148,21 @@ ai-incident-response-agent/
 │       └── ci.yml
 ├── agent.py
 ├── config.py
+├── correlation.py
 ├── decide_action.py
-├── list_models.py
-├── requirements.txt
+├── reporting.py
 ├── response_guard.py
-├── test_llm.py
 ├── wazuh_client.py
+├── requirements.txt
+├── README.md
+├── state/
+│   └── processed_alert_ids.json
+├── reports/
+│   └── generated JSON reports
 └── tests/
+    ├── test_agent_state.py
+    ├── test_correlation.py
+    ├── test_reporting.py
     └── test_response_guard.py
 ~~~
 
@@ -74,24 +170,22 @@ ai-incident-response-agent/
 
 | Component | Purpose |
 |---|---|
-| Wazuh Manager API | Authentication and Active Response requests |
-| Wazuh Indexer / OpenSearch | Alert retrieval and historical event context |
-| Google Gemini | Alert triage and decision justification |
-| Python | Polling, orchestration and validation |
+| Wazuh Manager API | Authentication and Active Response |
+| Wazuh Indexer / OpenSearch | Alert retrieval and historical context |
+| Google Gemini | AI-assisted alert triage |
+| Python | SOC automation and orchestration |
 | Requests | HTTPS API communication |
 | python-dotenv | Environment configuration |
-| pytest | Unit tests for response safeguards |
-| GitHub Actions | Python compilation and automated tests |
+| pytest | Automated testing |
+| GitHub Actions | Continuous integration |
 
 ## Requirements
 
 - Python 3.10 or newer.
 - A Wazuh Manager and Wazuh Indexer accessible from the machine running the agent.
-- A Wazuh agent configured to receive the selected Active Response command.
-- A Google Gemini API key and access to the model configured in GEMINI_MODEL.
-- Network access to the Wazuh API, Indexer and Gemini API.
-
-The exact Wazuh version and Active Response command name depend on the lab configuration. Confirm the command name on your Wazuh Manager before enabling live response.
+- A configured Wazuh agent for Active Response testing.
+- A Google Gemini API key.
+- Network access to the Wazuh API, Indexer, and Gemini API.
 
 ## Installation
 
@@ -108,7 +202,9 @@ pip install -r requirements.txt
 cp .env.example .env
 ~~~
 
-Edit .env with the correct API credentials, host URLs, agent ID and Gemini API key. Never commit .env.
+Configure `.env` with the required API credentials, URLs, certificates, and Gemini model.
+
+Never commit `.env` or expose API credentials.
 
 ## Configuration
 
@@ -116,93 +212,79 @@ Important settings:
 
 | Variable | Default | Description |
 |---|---|---|
-| GEMINI_API_KEY | empty | Gemini API key |
-| GEMINI_MODEL | gemini-3.5-flash-lite | Model used for triage; change to a model available to your API key |
-| WAZUH_API_URL | https://localhost:55000 | Wazuh Manager API base URL |
-| WAZUH_AGENT_ID | 001 | Wazuh endpoint that receives Active Response |
-| WAZUH_ACTIVE_RESPONSE_COMMAND | firewall-drop0 | Must match the command configured in the Wazuh lab |
-| INDEXER_URL | https://localhost:9200 | Wazuh Indexer URL |
-| ALERT_BATCH_SIZE | 100 | Maximum number of recent alerts retrieved per polling cycle |
-| RAG_LOOKBACK_HOURS | 72 | Historical context window |
-| DRY_RUN | true | Log proposed blocks without executing them |
-| REQUIRE_MANUAL_APPROVAL | true | Require an exact typed confirmation for live blocks |
-| BLOCK_ALLOWED_CIDRS | empty | Explicit networks that may be blocked; required for live blocking |
-| BLOCK_EXCLUDED_IPS | loopback addresses | Exact addresses that must never be blocked |
-| BLOCK_EXCLUDED_CIDRS | loopback networks | Networks that must never be blocked |
+| GEMINI_API_KEY | Empty | Gemini API key |
+| GEMINI_MODEL | gemini-3.5-flash-lite | Model used for triage |
+| WAZUH_API_URL | https://localhost:55000 | Wazuh Manager API |
+| WAZUH_AGENT_ID | 001 | Target Wazuh agent |
+| WAZUH_ACTIVE_RESPONSE_COMMAND | firewall-drop0 | Configured Active Response command |
+| INDEXER_URL | https://localhost:9200 | Wazuh Indexer |
+| ALERT_BATCH_SIZE | 100 | Maximum alerts retrieved per polling cycle |
+| RAG_LOOKBACK_HOURS | 72 | Historical context lookback |
+| CORRELATION_WINDOW_MINUTES | 15 | Authentication correlation window |
+| DRY_RUN | true | Disable real blocking |
+| REQUIRE_MANUAL_APPROVAL | true | Require typed human approval |
+| BLOCK_ALLOWED_CIDRS | Empty | Explicit networks eligible for blocking |
+| BLOCK_EXCLUDED_IPS | Loopback addresses | Addresses never eligible for blocking |
+| BLOCK_EXCLUDED_CIDRS | Loopback networks | Networks never eligible for blocking |
 
-TLS certificate verification is enabled by default. For a lab using a private CA, provide the CA file using WAZUH_CA_BUNDLE and INDEXER_CA_BUNDLE. Disabling verification should be limited to an isolated test environment; do not use that setting for production.
+TLS certificate verification is enabled by default. Custom CA bundles can be configured for private lab certificates.
 
-### Enabling live response safely
-
-1. Run the agent with DRY_RUN=true and inspect its proposed decisions.
-2. Confirm that WAZUH_AGENT_ID is the intended endpoint.
-3. Confirm the Active Response command name in the Wazuh Manager configuration. The sample value firewall-drop0 must match your installation.
-4. Set BLOCK_ALLOWED_CIDRS to only the source subnet(s) used by your lab. Leave it empty until those ranges are confirmed.
-5. Keep REQUIRE_MANUAL_APPROVAL=true.
-6. Only after validating the lab configuration, set DRY_RUN=false. The agent will still require you to type the exact confirmation phrase before a block request is sent.
-
-Private lab addresses can be eligible when explicitly included in BLOCK_ALLOWED_CIDRS. Loopback, link-local, multicast and unspecified addresses are rejected. Excluded addresses and CIDRs take precedence over the allow-list.
-
-The Active Response request uses the Wazuh Manager API PUT /active-response endpoint. The command must exist in the target Wazuh configuration and the selected agent must be allowed to execute it.
-
-## Run the agent
+## Running the agent
 
 ~~~bash
 source .venv/bin/activate
 python agent.py
 ~~~
 
-Stop the process with Ctrl+C.
+Stop the agent with `Ctrl+C`.
 
-## Utility scripts
-
-Check Gemini connectivity:
+## Running tests
 
 ~~~bash
-python test_llm.py
+python -m pytest -q
 ~~~
 
-List models available to the configured API key:
+The test suite covers:
 
-~~~bash
-python list_models.py
-~~~
-
-Run the automated tests:
-
-~~~bash
-pytest -q
-~~~
+- Processed alert state persistence.
+- Authentication-event correlation.
+- Correlation time-window filtering.
+- Duplicate event handling.
+- Structured JSON report generation.
+- Source IP validation.
+- Active Response safeguards.
 
 ## Security safeguards
 
-- Dry-run is enabled by default.
+- Dry-run mode is enabled by default.
 - Live blocking requires an explicit CIDR allow-list.
-- Manual approval is enabled by default and requires an exact typed confirmation.
-- The model returns only an action, severity and justification; it cannot select an arbitrary target IP.
-- The target IP is derived from the original Wazuh alert and validated by application code.
-- Exact-IP and CIDR exclusions override the allow-list.
-- TLS certificate verification is enabled by default and supports custom CA bundles.
+- Manual approval is enabled by default.
+- The AI model cannot choose an arbitrary target IP.
+- The source IP is derived from the original Wazuh alert.
+- Exact-IP and CIDR exclusions take precedence over the allow-list.
+- TLS verification is enabled by default.
 - API requests use configurable timeouts.
-- Processed alert IDs are stored locally and the state directory is excluded from Git.
-- Secrets are loaded from .env, which is excluded from Git.
+- API credentials are loaded from `.env`.
+- State files and generated SOC reports are excluded from Git.
 
 ## Current limitations
 
 - Historical context retrieval is query-based through OpenSearch. It is RAG-style retrieval, not a vector-embedding pipeline.
-- The polling approach retrieves a bounded batch. Extremely high alert volumes may require a more scalable cursor or streaming design.
+- Authentication correlation currently focuses on events associated with the same source IP.
+- The risk score is a deterministic heuristic, not a trained machine-learning model.
 - Gemini recommendations are probabilistic and must not be treated as ground truth.
-- The current response path is designed for a controlled lab and must be tested against the exact Wazuh version and Active Response command installed.
-- No claim of production readiness is made. Do not connect this prototype to critical infrastructure without a formal security review, testing, monitoring and change control.
+- The polling approach retrieves bounded batches and may need a more scalable design for high-volume environments.
+- The project is a controlled lab prototype and has not been validated for production deployment.
 
 ## Future improvements
 
-- Add a persistent database for processing state and audit history.
-- Add a review dashboard for SOC analyst approvals.
-- Add structured logs and metrics.
-- Add integration tests against an isolated Wazuh lab.
-- Add richer retrieval filters and evaluation datasets for triage quality.
-- Add screenshots and a recorded end-to-end demonstration after lab validation.
+- Add a SOC analyst review dashboard.
+- Add richer incident classification and investigation recommendations.
+- Add persistent database storage for audit history.
+- Add structured logs, metrics, and monitoring.
+- Add integration tests against an isolated Wazuh environment.
+- Evaluate triage decisions against a labeled security dataset.
+- Add screenshots and an end-to-end demonstration.
 
 ## Academic context
 
