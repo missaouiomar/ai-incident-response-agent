@@ -124,6 +124,27 @@ flowchart TD
     Q --> L
 ~~~
 
+
+## Dashboard preview
+
+The Streamlit dashboard provides a visual interface for reviewing SOC activity and generated incident reports.
+
+### Overview
+
+![Sentinel AI dashboard overview](assets/dashboard-overview.png)
+
+### Alert analytics
+
+![Alert analytics](assets/dashboard-alert-analytics.png)
+
+### Authentication correlation
+
+![Authentication correlation](assets/dashboard-auth-correlation.png)
+
+### Incident reports
+
+![Incident reports](assets/dashboard-incident-reports.png)
+
 ## Processing workflow
 
 1. Retrieve a bounded batch of recent alerts from the Wazuh Indexer.
@@ -147,6 +168,12 @@ ai-incident-response-agent/
 │   └── workflows/
 │       └── ci.yml
 ├── agent.py
+├── dashboard.py
+├── assets/
+│   ├── dashboard-overview.png
+│   ├── dashboard-alert-analytics.png
+│   ├── dashboard-auth-correlation.png
+│   └── dashboard-incident-reports.png
 ├── config.py
 ├── correlation.py
 ├── decide_action.py
@@ -176,6 +203,8 @@ ai-incident-response-agent/
 | Python | SOC automation and orchestration |
 | Requests | HTTPS API communication |
 | python-dotenv | Environment configuration |
+| Streamlit | SOC review dashboard |
+| Plotly and pandas | Dashboard visualizations and data handling |
 | pytest | Automated testing |
 | GitHub Actions | Continuous integration |
 
@@ -238,6 +267,16 @@ python agent.py
 
 Stop the agent with `Ctrl+C`.
 
+## Launching the dashboard
+
+Start the dashboard locally after installing the project dependencies:
+
+~~~bash
+streamlit run dashboard.py
+~~~
+
+The dashboard reads the generated incident reports from the local `reports/` directory.
+
 ## Running tests
 
 ~~~bash
@@ -278,7 +317,6 @@ The test suite covers:
 
 ## Future improvements
 
-- Add a SOC analyst review dashboard.
 - Add richer incident classification and investigation recommendations.
 - Add persistent database storage for audit history.
 - Add structured logs, metrics, and monitoring.
