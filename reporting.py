@@ -1,7 +1,9 @@
-"""JSON report generation for SOC alert triage."""
+"""Secure JSON report generation for SOC alert triage."""
 import hashlib
 import json
 import logging
+import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,6 +28,10 @@ def _extract_alert_summary(alert: dict) -> dict:
     if not isinstance(data, dict):
         data = {}
 
+    groups = rule.get("groups", [])
+    if not isinstance(groups, list):
+        groups = []
+
     return {
         "alert_id": str(alert.get("_id", ""))[:200],
         "timestamp": str(alert.get("timestamp", ""))[:80],
@@ -34,8 +40,7 @@ def _extract_alert_summary(alert: dict) -> dict:
             "id": str(rule.get("id", ""))[:40],
             "level": rule.get("level"),
             "description": str(rule.get("description", ""))[:500],
-            "groups": rule.get("groups", [])[:20]
-            if isinstance(rule.get("groups", []), list) else [],
+            "groups": groups[:20],
         },
     }
 
@@ -46,7 +51,7 @@ def build_report(
     correlation: dict | None = None,
 ) -> dict:
     """Build a structured SOC report from alert and triage evidence."""
-    report = {
+    return {
         "report_version": "1.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "alert": _extract_alert_summary(alert),
@@ -57,7 +62,6 @@ def build_report(
         },
         "correlation": correlation if isinstance(correlation, dict) else None,
     }
-    return report
 
 
 def save_report(
@@ -65,19 +69,36 @@ def save_report(
     alert_id: str,
     report_dir: Path = DEFAULT_REPORT_DIR,
 ) -> Path:
-    """Save a report atomically as UTF-8 JSON."""
+    """Save a JSON report atomically with owner-only filesystem permissions."""
     report_dir.mkdir(parents=True, exist_ok=True)
+
+    if os.name == "posix":
+        os.chmod(report_dir, 0o700)
+
     destination = report_dir / _safe_filename(alert_id)
-    temporary = destination.with_name(destination.name + ".tmp")
+    temporary_path = None
 
     try:
-        temporary.write_text(
-            json.dumps(report, ensure_ascii=False, indent=2),
-            encoding="utf-8",
+        file_descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f"{destination.name}.",
+            suffix=".tmp",
+            dir=report_dir,
         )
-        temporary.replace(destination)
+        temporary_path = Path(temporary_name)
+
+        if os.name == "posix":
+            os.fchmod(file_descriptor, 0o600)
+
+        with os.fdopen(file_descriptor, "w", encoding="utf-8") as temporary_file:
+            json.dump(report, temporary_file, ensure_ascii=False, indent=2)
+            temporary_file.flush()
+            os.fsync(temporary_file.fileno())
+
+        os.replace(temporary_path, destination)
     except OSError:
         logger.exception("Could not save SOC report for alert %s.", alert_id)
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
         raise
 
     return destination

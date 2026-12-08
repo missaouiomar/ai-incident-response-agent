@@ -29,9 +29,20 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Compile Python modules
+      - name: Compile application and test modules
         run: |
-          python -m compileall -q agent.py config.py decide_action.py list_models.py response_guard.py test_llm.py wazuh_client.py
+          python -m compileall -q \
+            agent.py \
+            config.py \
+            correlation.py \
+            dashboard.py \
+            decide_action.py \
+            list_models.py \
+            reporting.py \
+            response_guard.py \
+            test_llm.py \
+            wazuh_client.py \
+            tests
 
       - name: Run unit tests
         run: pytest -q

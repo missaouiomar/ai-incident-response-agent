@@ -79,6 +79,19 @@ def test_model_decision_ignores_any_model_supplied_target():
     assert "target_ip" not in result
 
 
+@pytest.mark.parametrize("severity", ["low", "medium", "high", "critical"])
+def test_model_decision_accepts_all_supported_severities(severity):
+    result = validate_model_decision(
+        {
+            "action": "monitor",
+            "severity": severity,
+            "justification": "Valid severity.",
+        }
+    )
+
+    assert result["severity"] == severity
+
+
 def test_model_cannot_return_an_unsupported_action():
     with pytest.raises(ValueError):
         validate_model_decision(
@@ -86,6 +99,17 @@ def test_model_cannot_return_an_unsupported_action():
                 "action": "run_shell",
                 "severity": "high",
                 "justification": "Invalid action.",
+            }
+        )
+
+
+def test_model_decision_rejects_unsupported_severity():
+    with pytest.raises(ValueError):
+        validate_model_decision(
+            {
+                "action": "monitor",
+                "severity": "urgent",
+                "justification": "Unsupported severity.",
             }
         )
 
@@ -110,3 +134,15 @@ def test_model_decision_requires_justification():
                 "justification": " ",
             }
         )
+
+
+def test_model_decision_truncates_long_justification():
+    result = validate_model_decision(
+        {
+            "action": "monitor",
+            "severity": "low",
+            "justification": "A" * 1000,
+        }
+    )
+
+    assert len(result["justification"]) == 600

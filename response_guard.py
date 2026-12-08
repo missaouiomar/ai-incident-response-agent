@@ -4,7 +4,7 @@ from typing import Any
 
 
 ALLOWED_ACTIONS = {"block_ip", "monitor", "ignore"}
-ALLOWED_SEVERITIES = {"low", "medium", "high"}
+ALLOWED_SEVERITIES = {"low", "medium", "high", "critical"}
 
 
 def validate_source_ip(value: Any) -> str:
@@ -15,7 +15,9 @@ def validate_source_ip(value: Any) -> str:
     try:
         address = ip_address(value.strip())
     except ValueError as exc:
-        raise ValueError("The alert source IP is not a valid IPv4/IPv6 address.") from exc
+        raise ValueError(
+            "The alert source IP is not a valid IPv4/IPv6 address."
+        ) from exc
 
     if (
         address.is_unspecified
@@ -35,7 +37,9 @@ def _parse_networks(values: tuple[str, ...] | list[str]):
         try:
             networks.append(ip_network(value, strict=False))
         except ValueError as exc:
-            raise ValueError(f"Invalid CIDR entry in block policy: {value}") from exc
+            raise ValueError(
+                f"Invalid CIDR entry in block policy: {value}"
+            ) from exc
     return networks
 
 
@@ -90,8 +94,12 @@ def validate_model_decision(decision: Any) -> dict[str, str]:
 
     if not isinstance(action, str) or action not in ALLOWED_ACTIONS:
         raise ValueError(f"Unsupported action returned by the model: {action!r}")
+
     if not isinstance(severity, str) or severity not in ALLOWED_SEVERITIES:
-        raise ValueError(f"Unsupported severity returned by the model: {severity!r}")
+        raise ValueError(
+            f"Unsupported severity returned by the model: {severity!r}"
+        )
+
     if not isinstance(justification, str) or not justification.strip():
         raise ValueError("The model must provide a non-empty justification.")
 
