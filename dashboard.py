@@ -380,7 +380,7 @@ def build_dataframe(reports):
 
     data["risk_score"] = pd.to_numeric(
         data["risk_score"], errors="coerce"
-    ).fillna(0).clip(0, 10)
+    ).fillna(0).clip(0, 13)
 
     data["failure_count"] = pd.to_numeric(
         data["failure_count"], errors="coerce"
@@ -603,14 +603,14 @@ def apply_sidebar_filters(data):
             ]
 
             min_risk = float(filtered["risk_score"].min()) if not filtered.empty else 0.0
-            max_risk = float(filtered["risk_score"].max()) if not filtered.empty else 10.0
+            max_risk = float(filtered["risk_score"].max()) if not filtered.empty else 13.0
 
             if min_risk < max_risk:
                 risk_range = st.slider(
                     "Risk score range",
                     min_value=0.0,
-                    max_value=10.0,
-                    value=(0.0, 10.0),
+                    max_value=13.0,
+                    value=(0.0, 13.0),
                     step=0.5,
                 )
                 filtered = filtered[
@@ -747,7 +747,7 @@ def render_overview(data, total_reports):
         ("HIGH / CRITICAL", critical_high, "Priority incidents", RED),
         ("MONITOR", monitor_count, "AI monitor decisions", ORANGE),
         ("BLOCK DECISIONS", block_count, "Recorded AI decisions", PURPLE),
-        ("AVG RISK SCORE", f"{avg_risk:.1f}/10", "Correlation risk", GREEN),
+        ("AVG RISK SCORE", f"{avg_risk:.1f}/13", "Correlation risk", GREEN),
     ]
 
     for col, metric in zip(cols, metrics):
@@ -908,8 +908,8 @@ def render_overview(data, total_reports):
             "risk_score": st.column_config.ProgressColumn(
                 "Risk score",
                 min_value=0,
-                max_value=10,
-                format="%.1f/10",
+                max_value=13,
+                format="%.1f/13",
             ),
         },
     )
@@ -956,7 +956,7 @@ def render_analytics(data):
     with cols[3]:
         metric_card(
             "AVERAGE RISK",
-            f"{data['risk_score'].mean():.1f}/10",
+            f"{data['risk_score'].mean():.1f}/13",
             "Correlation score",
             ORANGE,
         )
@@ -1071,8 +1071,8 @@ def render_analytics(data):
             "risk_score": st.column_config.ProgressColumn(
                 "Risk score",
                 min_value=0,
-                max_value=10,
-                format="%.1f/10",
+                max_value=13,
+                format="%.1f/13",
             ),
         },
     )
@@ -1141,7 +1141,7 @@ def render_correlation(data):
             f"Rule {data.iloc[index]['rule_id']} | "
             f"{data.iloc[index]['severity'].upper()} | "
             f"{data.iloc[index]['source_ip']} | "
-            f"Risk {number(data.iloc[index]['risk_score']):.1f}/10"
+            f"Risk {number(data.iloc[index]['risk_score']):.1f}/13"
         ),
         key="correlation_selector",
     )
@@ -1159,7 +1159,7 @@ def render_correlation(data):
     with cols[2]:
         info_card(
             "Risk score",
-            f"{number(selected['risk_score']):.1f}/10",
+            f"{number(selected['risk_score']):.1f}/13",
         )
 
     timeline = selected["timeline"]
@@ -1295,8 +1295,8 @@ def render_reports(data):
             "risk_score": st.column_config.ProgressColumn(
                 "Risk score",
                 min_value=0,
-                max_value=10,
-                format="%.1f/10",
+                max_value=13,
+                format="%.1f/13",
             ),
         },
     )
@@ -1354,7 +1354,7 @@ def render_reports(data):
     with cols[1]:
         info_card(
             "Correlation risk",
-            f"{number(selected['risk_score']):.1f}/10",
+            f"{number(selected['risk_score']):.1f}/13",
         )
 
     with cols[2]:
