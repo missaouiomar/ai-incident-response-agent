@@ -328,6 +328,10 @@ The test suite covers:
 
 Developed as a practical cybersecurity and network security lab project in the Professional Master's program in Network Services and Security at ISITCom, Tunisia.
 
+## License
+
+[MIT](LICENSE)
+
 ## Author
 
 **Omar Missaoui**  
