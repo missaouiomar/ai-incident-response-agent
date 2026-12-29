@@ -322,7 +322,7 @@ The test suite covers:
 - Add structured logs, metrics, and monitoring.
 - Add integration tests against an isolated Wazuh environment.
 - Evaluate triage decisions against a labeled security dataset.
-- Add screenshots and an end-to-end demonstration.
+- Add an end-to-end demonstration.
 
 ## Academic context
 
